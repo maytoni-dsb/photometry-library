@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@maytoni/polar-chart": "github:maytoni-dsb/polar-chart#v1.0.0"
+  }
+}

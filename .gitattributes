@@ -1,0 +1,8 @@
+*.ies -text
+*.ldt -text
+*.IES -text
+*.LDT -text
+*.xlsx binary
+*.xlsm binary
+*.otf binary
+*.png binary
