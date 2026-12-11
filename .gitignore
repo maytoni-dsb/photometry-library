@@ -1,0 +1,13 @@
+_site/
+node_modules/
+__pycache__/
+# Таблицы в репозиторий не попадают. Исключения — каталог ламп и характеристики лент.
+*.xls
+*.xlsx
+!data/lamps.xlsx
+!data/strips.xlsx
+*.xlsm
+*.xlsb
+*.ods
+*Калькулятор*
+*алькулятор*

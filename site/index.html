@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фотометрия MAYTONI</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="band">
+  <!-- на сайте артикул берётся со страницы товара; в прототипе вводится здесь -->
+  <form class="artbar" id="artbar" autocomplete="off">
+    <input id="art" list="arts" placeholder="Артикул светильника, ленты или ССП" aria-label="Артикул">
+    <datalist id="arts"></datalist>
+    <button type="submit">Показать</button>
+    <span class="artmsg" id="artmsg"></span>
+  </form>
+
+  <!-- вкладки страницы товара: в прототипе — только для вида -->
+  <nav class="ptabs" aria-label="Вкладки товара">
+    <span>Все характеристики</span>
+    <span>Файлы и материалы</span>
+    <span class="on">Фотометрия</span>
+    <span>Сопутствующие товары</span>
+  </nav>
+
+
+  <div id="work"></div>
+
+  <div class="bottom"><a href="#report" id="replink">Проверка библиотеки</a></div>
+</div>
+
+<script src="vendor/polar-chart.iife.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
