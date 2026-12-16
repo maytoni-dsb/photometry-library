@@ -40,6 +40,14 @@ button, input, select { font: inherit; color: inherit; }
 .artmsg { flex-basis: 100%; text-align: center; font-size: 13px; color: var(--muted); min-height: 18px; }
 .artmsg.bad { color: var(--warn); }
 
+/* шапка товара — размеры с maytoni.ru: H1 22/28/35 px bold, артикул 12/16 px */
+.phead { padding-bottom: 32px; }
+.phead h1 { margin: 0; font-size: 22px; line-height: 24px; font-weight: 700; }
+.phead .part { margin-top: 32px; font-size: 12px; line-height: 18px; }
+.phead .part:empty { display: none; }
+@media (min-width: 1024px) { .phead { padding-bottom: 40px; } .phead h1 { font-size: 28px; line-height: 36px; } .phead .part { font-size: 16px; line-height: 22px; } }
+@media (min-width: 1280px) { .phead h1 { font-size: 35px; line-height: 43px; } }
+
 /* полоса: три колонки */
 /* три равные колонки, как «Документация / 3D модели» на странице товара */
 .ph { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; padding-top: 40px; }
@@ -100,6 +108,7 @@ h3 { font-size: 18px; font-weight: 700; margin: 0 0 14px; }
 
 /* файлы — как список «Документация» */
 .files { margin-top: 26px; }
+.frow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .file { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; background: none; border-top: 0; border-left: 0; border-right: 0; width: 100%; text-align: left; }
 .file:hover .fname { text-decoration: underline; }
 .ficon { width: 30px; height: 38px; flex: none; }
@@ -120,6 +129,6 @@ h3 { font-size: 18px; font-weight: 700; margin: 0 0 14px; }
 .report td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
 
 /* встраивание во вкладку на странице товара: ?embed=1&a=АРТИКУЛ */
-body.embed .ptabs, body.embed .artbar, body.embed .bottom { display: none; }
+body.embed .ptabs, body.embed .artbar, body.embed .phead, body.embed .bottom { display: none !important; }
 body.embed .band { max-width: none; padding: 0; }
 body.embed .ph { padding-top: 0; }

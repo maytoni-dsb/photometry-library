@@ -10,11 +10,16 @@
 <div class="band">
   <!-- на сайте артикул берётся со страницы товара; в прототипе вводится здесь -->
   <form class="artbar" id="artbar" autocomplete="off">
-    <input id="art" list="arts" placeholder="Артикул светильника, ленты или ССП" aria-label="Артикул">
-    <datalist id="arts"></datalist>
+    <input id="art" placeholder="Артикул светильника, ленты или СП" aria-label="Артикул">
     <button type="submit">Показать</button>
     <span class="artmsg" id="artmsg"></span>
   </form>
+
+  <!-- шапка товара, как на maytoni.ru: H1 и строка с артикулом -->
+  <header class="phead" id="phead" hidden>
+    <h1 id="ptitle"></h1>
+    <div class="part" id="part"></div>
+  </header>
 
   <!-- вкладки страницы товара: в прототипе — только для вида -->
   <nav class="ptabs" aria-label="Вкладки товара">
