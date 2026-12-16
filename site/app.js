@@ -486,12 +486,13 @@ function drawSSP() {
 async function drawReport() {
   const host = $("#work");
   setMsg("");
-  let rep = [];
+  let rep = [], meta = {};
   try { rep = await getJSON("report.json"); } catch { /* нет отчёта */ }
+  try { meta = await getJSON("meta.json"); } catch { /* нет сведений */ }
   const arts = state.catalog.articles;
   const nCfg = arts.reduce((a, x) => a + x.configs.length, 0);
   host.innerHTML = `<div style="padding-top:26px"><h3>Проверка библиотеки</h3>
-    <p class="sub" style="margin:0 0 14px">Артикулов: ${arts.length} · конфигураций: ${nCfg} · лент: ${state.strips.length} · ламп в каталоге: ${Object.keys(state.lamps).length}</p>
+    <p class="sub" style="margin:0 0 14px">Артикулов: ${arts.length} · конфигураций: ${nCfg} · лент: ${state.strips.length} · ламп в каталоге: ${Object.keys(state.lamps).length} · polar-chart ${esc(meta.polarChart || "?")}</p>
     ${rep.length ? `<table class="report">${rep.map((r) => `<tr><td>${esc(r.file)}</td><td class="bad">${esc(r.error)}</td></tr>`).join("")}</table>` : "<p>Ошибок нет.</p>"}</div>`;
 }
 

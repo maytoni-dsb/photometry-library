@@ -74,13 +74,16 @@
 
 ## График КСС
 
-График рисует библиотека [maytoni-dsb/polar-chart](https://github.com/maytoni-dsb/polar-chart) — та же, что в Photometry Editor. Версия задана в `package.json`:
+График рисует библиотека [maytoni-dsb/polar-chart](https://github.com/maytoni-dsb/polar-chart) — та же, что в Photometry Editor. Сборка всегда берёт **последнюю выпущенную версию** — самый старший тег вида `vX.Y.Z`:
 
 ```json
-"@maytoni/polar-chart": "github:maytoni-dsb/polar-chart#v1.0.0"
+"@maytoni/polar-chart": "github:maytoni-dsb/polar-chart#semver:*"
 ```
 
-Новая версия графика — поменять тег в этой строке. Копии кода библиотеки в репозитории нет: её ставит `npm install` при сборке.
+- Новая версия попадает на сайт при следующей сборке: после любой загрузки в репозиторий или автоматически раз в сутки (03:17 UTC).
+- Чтобы обновить сразу: **Actions → Сборка сайта → Run workflow**.
+- Какая версия сейчас на сайте — на странице «Проверка библиотеки».
+- Изменения в ветке `main` без нового тега на сайт не попадают.
 
 ## Вкладка на странице товара
 
@@ -109,4 +112,4 @@ scripts/build.py   ← сборка каталога (запускает GitHub 
 tests/test.js      ← проверка конвертации: node tests/test.js
 ```
 
-Локальный запуск: `npm install`, `python scripts/build.py`, затем `python -m http.server -d _site` и откройте http://localhost:8000.
+Локальный запуск: `npm install --no-package-lock`, `python scripts/build.py`, затем `python -m http.server -d _site` и откройте http://localhost:8000.
