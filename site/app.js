@@ -73,16 +73,16 @@ function filesOf(items, ext) {
     return { name: `${it.name}.${ext}`, data: text };
   });
 }
-function filesBlock(host, items, zipName) {
+function filesBlock(host, items, zipName, exts = ["ies", "ldt"]) {
   const multi = items.length > 1;
   const row = (ext) => {
     const files = filesOf(items, ext);
     const size = kb(files.map((f) => f.data).join(""));
-    const meta = multi ? `ZIP · ${files.length} файла · ${size}` : `${ext.toUpperCase()} · ${size}`;
+    const meta = multi ? `ZIP · ${files.length} файла · ${size}` : size;
     const title = multi ? `${zipName}-${ext.toUpperCase()}.zip` : files[0].name;
-    return `<button class="file" data-ext="${ext}" title="${esc(title)}">${fileIcon(ext.toUpperCase())}<span class="ftext"><span class="fname">Фотометрия ${ext.toUpperCase()}</span><br><span class="fmeta">${esc(meta)}</span></span>${ARROW}</button>`;
+    return `<button class="file" data-ext="${ext}" title="${esc(title)}">${fileIcon(ext.toUpperCase())}<span class="ftext"><span class="fname">${ext.toUpperCase()}</span><br><span class="fmeta">${esc(meta)}</span></span>${ARROW}</button>`;
   };
-  host.innerHTML = `<div class="files"><h3>Файлы</h3>${row("ies")}${row("ldt")}</div>`;
+  host.innerHTML = `<div class="files"><h3>Файлы</h3><div class="frow">${exts.map(row).join("")}</div></div>`;
   host.querySelectorAll(".file[data-ext]").forEach((b) => b.addEventListener("click", () => {
     const files = filesOf(items, b.dataset.ext);
     if (files.length === 1) save(new Blob([files[0].data], { type: "application/octet-stream" }), files[0].name);
@@ -206,15 +206,16 @@ async function drawArticle() {
     lamp ? ["Диммирование", lamp.dim || "—"] : null,
   ]);
 
-  setMsg(`${art.article}${art.family ? " · " + art.family : ""}`);
+  setMsg("");
+  setHead(art.family || art.article, art.article);
   host.innerHTML = `
     <div class="ph" id="ph">
       <div><h3>Кривая силы света</h3><div class="chart" id="lum-chart"></div></div>
-      <div><h3>Комплектация</h3>${groups || '<p class="cap">Одна комплектация</p>'}</div>
-      <div class="col3"><h3>Характеристики</h3>${specs}<div id="lum-out"></div></div>
+      <div><h3>Комплектация</h3>${groups || '<p class="cap">Одна комплектация</p>'}<div id="lum-out"></div></div>
+      <div class="col3"><h3>Фотометрические характеристики</h3>${specs}</div>
     </div>`;
   drawChart($("#lum-chart"), originals[ext], fileName);
-  filesBlock($("#lum-out"), [{ name, model, originals }], name);
+  filesBlock($("#lum-out"), [{ name, model, originals }], name, ["ies", "ldt"].filter((e) => originals[e]));
 
   host.querySelectorAll(".chip[data-t]").forEach((b) => b.addEventListener("click", () => choose(b.dataset.t, b.dataset.v)));
   host.querySelectorAll("select[data-t]").forEach((s) => s.addEventListener("change", () => choose(s.dataset.t, s.value)));
@@ -313,35 +314,45 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && lum.pop)
 
 // ================= ЛЕНТА =================
 const strip = { spec: null, lengthMm: 1000, trans: 1 };
+// варианты пропускания — как в генераторе Excel (проверка данных ячейки Transmittance)
+const TRANS = [1, 0.7, 0.5];
+// округление длины, как макрос генератора: вниз до кратности реза; меньше одной кратности — одна кратность
+function snapLength(mm, cut) {
+  if (!(mm > 0) || !(cut > 0)) return cut;
+  const n = Math.floor(mm / cut + 1e-7);
+  return Math.round(Math.max(1, n) * cut * 1000) / 1000;
+}
+const mmText = (mm) => String(Math.round(mm * 100) / 100);
 
 function drawStrip() {
   const s = strip.spec;
   const host = $("#work");
+  strip.lengthMm = snapLength(strip.lengthMm, s.cut);
+  if (!TRANS.includes(strip.trans)) strip.trans = 1;
   const seg = P.stripSegment(s, strip.lengthMm / 1000, strip.trans);
-  const snapped = Math.abs(seg.length * 1000 - strip.lengthMm) > 0.01;
   setHash({ a: s.article, l: strip.lengthMm, k: strip.trans });
-  setMsg(s.name);
-  const hint = seg.length === 0 ? "Меньше кратности реза" : snapped ? `Кратность реза ${num(s.cut, 2)} мм → ${num(seg.length * 1000, 1)} мм` : `Кратность реза ${num(s.cut, 2)} мм`;
+  setMsg("");
+  setHead(s.name, s.article);
   host.innerHTML = `
     <div class="ph">
       <div><h3>Кривая силы света</h3><div class="chart" id="st-chart"></div></div>
       <div><h3>Отрезок</h3>
-        <div class="grp"><p class="cap">Длина отрезка, мм</p><input class="inp" id="st-len" type="number" min="${s.cut}" step="${s.cut}" value="${strip.lengthMm}">
-          <div class="hint ${snapped || !seg.length ? "bad" : ""}">${hint}</div></div>
-        <div class="grp"><p class="cap">Пропускание рассеивателя</p><input class="inp" id="st-k" type="number" min="0.05" max="1" step="0.05" value="${strip.trans}">
-          <div class="hint">1 — лента без профиля</div></div>
+        <div class="grp"><p class="cap">Длина отрезка, мм</p><input class="inp" id="st-len" type="number" min="${s.cut}" step="${s.cut}" value="${mmText(strip.lengthMm)}">
+          <div class="hint">Кратность реза ${num(s.cut, 2)} мм</div></div>
+        <div class="grp"><p class="cap">Пропускание рассеивателя</p><div class="chips">${TRANS.map((t) =>
+          `<button class="chip ${t === strip.trans ? "on" : ""}" data-k="${t}">${t.toFixed(1).replace(".", ",")}</button>`).join("")}</div>
+          <div class="hint">1,0 — лента без профиля</div></div>
+        <div id="st-out"></div>
       </div>
-      <div class="col3"><h3>Характеристики</h3>${seg.length ? kv([
+      <div class="col3"><h3>Фотометрические характеристики</h3>${seg.length ? kv([
         ["Световой поток", `${num(seg.model.lumFlux)} лм`],
         ["Мощность", `${num(seg.model.power, 1)} Вт`],
         ["Цветовая температура", cctLabel(s.cct)],
         ["Индекс цветопередачи", s.cri ? `Ra ${s.cri}` : "—"],
-        ["Лента на 1 м", `${num(s.flux)} лм · ${num(s.power, 1)} Вт`],
-        ["Напряжение, IP", `${s.voltage} В · IP${s.ip}`],
-      ]) : ""}<div id="st-out"></div></div>
+      ]) : ""}</div>
     </div>`;
-  $("#st-len").addEventListener("change", (e) => { strip.lengthMm = Math.max(0, +e.target.value || 0); drawStrip(); });
-  $("#st-k").addEventListener("change", (e) => { strip.trans = Math.min(1, Math.max(0.05, +e.target.value || 1)); drawStrip(); });
+  $("#st-len").addEventListener("change", (e) => { strip.lengthMm = snapLength(+String(e.target.value).replace(",", "."), s.cut); drawStrip(); });
+  host.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { strip.trans = +b.dataset.k; drawStrip(); }));
   if (seg.length) {
     const ldt = P.writeLDT(seg.model, { ityp: 2, fileName: seg.fileName + ".ldt" });
     drawChart($("#st-chart"), ldt, seg.fileName + ".ldt");
@@ -409,8 +420,9 @@ function drawSSP() {
   const opts = sspOptions(cfg, ssp);
   const opt = opts.find((o) => o.id === ssp.power) || opts[0];
   if (opt) ssp.power = opt.id;
-  setHash({ a: "ССП", ...ssp, sides: ssp.sides.join(",") });
-  setMsg("Линейный светильник ССП · файл на каждую сторону");
+  setHash({ a: "СП", ...ssp, sides: ssp.sides.join(",") });
+  setMsg("");
+  setHead("СП", "");
 
   const sides = sspSides(ssp.shape, ssp.sides);
   const errs = [], sideHint = [];
@@ -462,14 +474,15 @@ function drawSSP() {
         <div class="row2">${sel("ssp-ip", "Степень защиты", cfg.ips, ssp.ip)}${sel("ssp-cct", "Цветовая температура", ccts, ssp.cct, (v) => v + " K")}</div>
         ${opts.length ? sel("ssp-pw", "Мощность", opts.map((o) => o.id), ssp.power, (id) => { const o = opts.find((x) => x.id === id); return `${o.total} Вт/м: ${o.rows === 1 ? "1 ряд" : o.rows + " ряда"} × ${o.w} Вт/м`; }) : ""}
         ${errs.map((e) => `<div class="bad" style="font-size:12px">${esc(e)}</div>`).join("")}
+        <div id="ssp-out"></div>
       </div>
-      <div class="col3"><h3>Характеристики</h3>${items.length ? kv([
+      <div class="col3"><h3>Фотометрические характеристики</h3>${items.length ? kv([
         ["Световой поток", `${num(totalFlux)} лм`],
         ["Мощность", `${num(totalPower, 1)} Вт`],
         ["Цветовая температура", cctLabel(ssp.cct)],
         ["Общая длина", `${num(perim)} мм`],
         ["Лента", opt.strip.article],
-      ]) + `<table class="segs"><tr><th>Стороны</th><th class="r">Длина</th><th class="r">Поток</th><th class="r">Мощность</th></tr>${items.map((it) => `<tr><td>${it.nums.join(", ")}</td><td class="r">${num(it.L)} мм</td><td class="r">${num(it.flux)} лм</td><td class="r">${num(it.power, 1)} Вт</td></tr>`).join("")}</table>` : ""}<div id="ssp-out"></div></div>
+      ]) + `<table class="segs"><tr><th>Стороны</th><th class="r">Длина</th><th class="r">Поток</th><th class="r">Мощность</th></tr>${items.map((it) => `<tr><td>${it.nums.join(", ")}</td><td class="r">${num(it.L)} мм</td><td class="r">${num(it.flux)} лм</td><td class="r">${num(it.power, 1)} Вт</td></tr>`).join("")}</table>` : ""}</div>
     </div>`;
 
   host.querySelectorAll("[data-shape]").forEach((b) => b.addEventListener("click", () => { ssp.shape = b.dataset.shape; drawSSP(); }));
@@ -486,6 +499,7 @@ function drawSSP() {
 async function drawReport() {
   const host = $("#work");
   setMsg("");
+  setHead("", "");
   let rep = [], meta = {};
   try { rep = await getJSON("report.json"); } catch { /* нет отчёта */ }
   try { meta = await getJSON("meta.json"); } catch { /* нет сведений */ }
@@ -497,12 +511,17 @@ async function drawReport() {
 }
 
 // ================= выбор по артикулу =================
+function setHead(title, article) {
+  $("#phead").hidden = !title;
+  $("#ptitle").textContent = title;
+  $("#part").textContent = article;
+}
 function setMsg(text, bad = false) {
   const el = $("#artmsg");
   el.textContent = text;
   el.classList.toggle("bad", bad);
 }
-const isSSP = (q) => /^(ссп|ccп|ssp)(\s|$)/i.test(q.trim());
+const isSSP = (q) => /^(сп|ссп|ccп|cп|ssp|sp)(\s|$)/i.test(q.trim());
 
 // что показать по введённому артикулу
 function resolve(q) {
@@ -525,6 +544,7 @@ async function show(q, h = {}) {
   const r = resolve(q);
   if (!r) {
     $("#work").innerHTML = "";
+    setHead("", "");
     setMsg(q.trim() ? `Нет фотометрии для «${q.trim()}»` : "", true);
     return;
   }
@@ -552,11 +572,6 @@ async function main() {
 
   if (EMBED) return show(params.get("a") || "", Object.fromEntries(params));
 
-  $("#arts").innerHTML = [
-    ...state.catalog.articles.map((a) => `<option value="${esc(a.article)}">${esc(a.family || "")}</option>`),
-    ...state.strips.map((s) => `<option value="${esc(s.article)}">${esc(s.name)}</option>`),
-    state.linear ? '<option value="ССП">Линейный светильник ССП</option>' : "",
-  ].join("");
   const input = $("#art");
   $("#artbar").addEventListener("submit", (e) => { e.preventDefault(); show(input.value); });
   input.addEventListener("change", () => show(input.value));
