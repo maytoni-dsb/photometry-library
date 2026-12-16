@@ -13,21 +13,27 @@
   --sel: #f1edff;
   --warn: #b3261e;
   --font: "Suisse Intl", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  /* поля по краям, как .ui-container на maytoni.ru (px-default) */
+  --sd: 16px;
 }
+@media (min-width: 768px) { :root { --sd: 32px; } }
+@media (min-width: 1440px) { :root { --sd: 40px; } }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; font: 400 15px/1.4 var(--font); color: var(--ink); background: #fff; }
 button, input, select { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
-.band { max-width: 1120px; margin: 0 auto; padding: 0 24px 40px; }
+.band { max-width: calc(1920px + var(--sd)); margin: 0 auto; padding: 0 var(--sd) 40px; }
 
 /* вкладки товара */
-.ptabs { display: flex; gap: 36px; border-bottom: 1px solid var(--line); font-size: 18px; }
-.ptabs span { padding: 18px 0 14px; color: var(--ink); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.ptabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); font-size: 18px; }
+@media (min-width: 1024px) { .ptabs { gap: 40px; } }
+@media (min-width: 1280px) { .ptabs { gap: 48px; } }
+.ptabs span { padding: 0 0 24px; color: var(--ink); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .ptabs .on { font-weight: 700; border-bottom-color: var(--ink); }
 
 /* поле артикула (только в прототипе) */
-.artbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; padding: 28px 0 18px; }
+.artbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; padding: 28px 0 40px; }
 .artbar input { width: 320px; padding: 8px 10px; border: 1px solid var(--faint); border-radius: 0; outline: none; }
 .artbar input:focus { border-color: var(--ink); }
 .artbar button { padding: 8px 16px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; }
@@ -35,13 +41,14 @@ button, input, select { font: inherit; color: inherit; }
 .artmsg.bad { color: var(--warn); }
 
 /* полоса: три колонки */
-.ph { position: relative; display: grid; grid-template-columns: 240px minmax(0, 1fr) minmax(0, 1fr); gap: 48px; padding-top: 26px; }
-@media (max-width: 960px) { .ph { grid-template-columns: 240px minmax(0, 1fr); } .ph > .col3 { grid-column: 1 / -1; } }
+/* три равные колонки, как «Документация / 3D модели» на странице товара */
+.ph { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; padding-top: 40px; }
+@media (max-width: 960px) { .ph { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ph > .col3 { grid-column: 1 / -1; } }
 @media (max-width: 620px) { .ph { grid-template-columns: 1fr; gap: 28px; } .artbar input { width: 100%; } .ptabs { gap: 20px; font-size: 15px; overflow-x: auto; } }
 h3 { font-size: 18px; font-weight: 700; margin: 0 0 14px; }
 .sub { font-size: 13px; color: var(--muted); margin: -10px 0 14px; }
-.chart { width: 240px; height: 240px; background: #fff; overflow: hidden; color: var(--muted); font-size: 13px; }
-.chart svg { width: 240px; height: 240px; display: block; }
+.chart { width: min(100%, 360px); aspect-ratio: 1; background: #fff; overflow: hidden; color: var(--muted); font-size: 13px; }
+.chart svg { width: 100%; height: 100%; display: block; }
 .empty { color: var(--muted); padding: 28px 0; }
 .bad { color: var(--warn); }
 
@@ -106,7 +113,7 @@ h3 { font-size: 18px; font-weight: 700; margin: 0 0 14px; }
 .segs th { text-align: left; font-weight: 400; color: var(--muted); padding: 5px 6px 5px 0; border-bottom: 1px solid var(--ink); }
 .segs td { padding: 5px 6px 5px 0; border-bottom: 1px solid var(--line); }
 .segs .r { text-align: right; }
-.shape { width: 240px; margin-top: 14px; }
+.shape { width: min(100%, 360px); margin-top: 14px; }
 
 .bottom { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; }
 .bottom a { color: var(--muted); }
