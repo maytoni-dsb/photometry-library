@@ -100,10 +100,6 @@ h3 { font-size: 18px; font-weight: 700; margin: 0 0 14px; }
 .fmeta { font-size: 13px; color: var(--muted); }
 .ftext { flex: 1; }
 .farrow { width: 22px; height: 22px; flex: none; }
-.file.drag { cursor: grab; }
-.file.drag:active { cursor: grabbing; }
-.file.drag:hover .fname { text-decoration: none; }
-.file.drag:hover { background: var(--soft); }
 
 /* ССП */
 .segs { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }

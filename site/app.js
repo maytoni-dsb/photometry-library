@@ -5,7 +5,6 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const num = (x, d = 0) => (x == null || !isFinite(x) ? "—" : Number(x).toLocaleString("ru-RU", { maximumFractionDigits: d, useGrouping: true }));
 const fileIcon = (label) => `<svg class="ficon" viewBox="0 0 30 38" aria-hidden="true"><path d="M1 1h19l9 9v27H1z" fill="none" stroke="#000" stroke-width="1.4"/><path d="M20 1v9h9" fill="none" stroke="#000" stroke-width="1.4"/><rect x="1" y="26" width="28" height="11" fill="#fff" stroke="#000" stroke-width="1.4"/><text x="15" y="34.3" font-size="7.4" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif">${label}</text></svg>`;
 const ARROW = '<svg class="farrow" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2v14M5.5 10.5 11 16l5.5-5.5M3 20.5h16" fill="none" stroke="#000" stroke-width="1.4"/></svg>';
-const DRAG = '<svg class="ficon" viewBox="0 0 30 38" aria-hidden="true"><path d="M15 9v20M5 19h20M15 9l-3 3M15 9l3 3M15 29l-3-3M15 29l3-3M5 19l3-3M5 19l3 3M25 19l-3-3M25 19l-3 3" fill="none" stroke="#000" stroke-width="1.4"/></svg>';
 const kb = (text) => { const n = new Blob([text]).size; return n >= 1048576 ? `${num(n / 1048576, 1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`; };
 
 const params = new URLSearchParams(location.search);
@@ -65,7 +64,7 @@ const postHeight = () => {
 };
 if (EMBED) new ResizeObserver(postHeight).observe(document.body);
 
-// ---------- выгрузка: IES, LDT, перетаскивание в DIALux ----------
+// ---------- выгрузка: IES, LDT ----------
 // items: [{ name, model, originals: {ies?, ldt?}, ityp? }]
 function filesOf(items, ext) {
   return items.map((it) => {
@@ -83,19 +82,11 @@ function filesBlock(host, items, zipName) {
     const title = multi ? `${zipName}-${ext.toUpperCase()}.zip` : files[0].name;
     return `<button class="file" data-ext="${ext}" title="${esc(title)}">${fileIcon(ext.toUpperCase())}<span class="ftext"><span class="fname">Фотометрия ${ext.toUpperCase()}</span><br><span class="fmeta">${esc(meta)}</span></span>${ARROW}</button>`;
   };
-  host.innerHTML = `<div class="files"><h3>Файлы</h3>${row("ies")}${row("ldt")}
-    ${items.map((it, i) => `<div class="file drag" draggable="true" data-i="${i}" title="${esc(it.name)}.ldt">${DRAG}<span class="ftext"><span class="fname">${multi ? esc(it.label) : "Перетащите в DIALux"}</span><br><span class="fmeta">${multi ? "Перетащите в DIALux · " : ""}LDT</span></span></div>`).join("")}</div>`;
+  host.innerHTML = `<div class="files"><h3>Файлы</h3>${row("ies")}${row("ldt")}</div>`;
   host.querySelectorAll(".file[data-ext]").forEach((b) => b.addEventListener("click", () => {
     const files = filesOf(items, b.dataset.ext);
     if (files.length === 1) save(new Blob([files[0].data], { type: "application/octet-stream" }), files[0].name);
     else save(P.makeZip(files), `${zipName}-${b.dataset.ext.toUpperCase()}.zip`);
-  }));
-  host.querySelectorAll(".file.drag").forEach((el) => el.addEventListener("dragstart", (e) => {
-    const f = filesOf([items[+el.dataset.i]], "ldt")[0];
-    const url = URL.createObjectURL(new Blob([f.data], { type: "application/octet-stream" }));
-    e.dataTransfer.setData("DownloadURL", `application/octet-stream:${f.name}:${url}`);
-    e.dataTransfer.setData("text/uri-list", url);
-    e.dataTransfer.effectAllowed = "copy";
   }));
 }
 function save(blob, name) {
