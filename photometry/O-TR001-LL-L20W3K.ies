@@ -3,6 +3,8 @@ IESNA:LM-63-2002
 [LUMINAIRE] Current-carrying luminaire for the Elasity IP outdoor track system
 [LUMCAT] O-TR001-LL-L20W3K
 [LAMP] LED
+[_SEARCH_CRI] 90
+[_SEARCH_COLORTEMP] 3000
 TILT=NONE
 1 -1 1.2 91 1 1 2 0.026 1.000 0.025
 1.0 1.0 20.0
