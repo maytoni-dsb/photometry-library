@@ -358,6 +358,8 @@ def main():
         return 1
     (OUT / "vendor").mkdir(exist_ok=True)
     shutil.copy(pc, OUT / "vendor" / "polar-chart.iife.js")
+    pc_version = json.loads((pc.parent.parent / "package.json").read_text(encoding="utf-8")).get("version", "?")
+    print(f"polar-chart {pc_version}")
     linear = json.loads((DATA / "linear.json").read_text(encoding="utf-8")) if (DATA / "linear.json").exists() else None
 
     dump = lambda name, obj: (OUT / name).write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -367,6 +369,7 @@ def main():
         dump("linear.json", linear)
     dump("lamps.json", lamps)
     dump("report.json", problems)
+    dump("meta.json", {"polarChart": pc_version})
 
     n_cfg = sum(len(a["configs"]) for a in catalog["articles"])
     print(f"Артикулов: {len(catalog['articles'])}, конфигураций: {n_cfg}, лент: {len(strips)}, ламп: {len(lamps)}")

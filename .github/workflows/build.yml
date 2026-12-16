@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # раз в сутки: подхватить новую версию polar-chart, даже если в репозитории ничего не менялось
+  schedule:
+    - cron: "17 3 * * *"
 
 permissions:
   contents: read
@@ -25,7 +28,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
-      - run: npm install --no-audit --no-fund
+      # последняя выпущенная версия polar-chart (самый старший тег vX.Y.Z)
+      - run: npm install --no-audit --no-fund --no-package-lock
       - run: pip install openpyxl
       - run: python scripts/build.py
       - uses: actions/configure-pages@v6

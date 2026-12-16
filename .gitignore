@@ -11,3 +11,4 @@ __pycache__/
 *.ods
 *Калькулятор*
 *алькулятор*
+package-lock.json
