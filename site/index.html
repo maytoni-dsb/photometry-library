@@ -8,12 +8,12 @@
 </head>
 <body>
 <div class="band">
-  <!-- на сайте артикул берётся со страницы товара; в прототипе вводится здесь -->
-  <form class="artbar" id="artbar" autocomplete="off">
-    <input id="art" placeholder="Артикул светильника, ленты или СП" aria-label="Артикул">
-    <button type="submit">Показать</button>
-    <span class="artmsg" id="artmsg"></span>
-  </form>
+  <!-- на сайте артикул берётся со страницы товара; в прототипе — поиск по лупе -->
+  <div class="topbar">
+    <button class="sbtn" id="sbtn" type="button" aria-label="Поиск" aria-controls="drawer" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15.6 15.6 21 21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
 
   <!-- шапка товара, как на maytoni.ru: H1 и строка с артикулом -->
   <header class="phead" id="phead" hidden>
@@ -30,10 +30,21 @@
   </nav>
 
 
+  <p class="msg" id="msg"></p>
   <div id="work"></div>
 
   <div class="bottom"><a href="#report" id="replink">Проверка библиотеки</a></div>
 </div>
+
+<!-- панель поиска: выезжает справа -->
+<div class="veil" id="veil" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-label="Поиск" aria-hidden="true">
+  <div class="dhead">
+    <input id="sq" type="text" placeholder="Серия или артикул" autocomplete="off" aria-label="Серия или артикул">
+    <button class="dx" id="dx" type="button" aria-label="Закрыть">✕</button>
+  </div>
+  <div class="dlist" id="dlist"></div>
+</aside>
 
 <script src="vendor/polar-chart.iife.js"></script>
 <script type="module" src="app.js"></script>

@@ -258,7 +258,7 @@ function drawPop() {
   const ph = $("#ph"), fld = $("#src-fld");
   const all = lampRows(art);
   const uniq = (f) => [...new Set(all.map(f).filter((x) => x !== "" && x != null))];
-  const opt = (id, label, vals, show = (v) => v) => `<select data-f="${id}"><option value="">${label}: все</option>${vals.map((v) => `<option value="${esc(v)}" ${String(lum.flt[id]) === String(v) ? "selected" : ""}>${esc(show(v))}</option>`).join("")}</select>`;
+  const opt = (id, label, vals, show = (v) => v) => `<select data-f="${id}" aria-label="${label}"><option value="">${label}</option>${vals.map((v) => `<option value="${esc(v)}" ${String(lum.flt[id]) === String(v) ? "selected" : ""}>${esc(show(v))}</option>`).join("")}</select>`;
   const pop = document.createElement("div");
   pop.className = "pop";
   pop.id = "src-pop";
@@ -277,6 +277,8 @@ function drawPop() {
     <div class="foot2"></div>`;
   ph.appendChild(pop);
   pop.style.top = fld.offsetTop + fld.offsetHeight + 4 + "px";
+  // левый край — по полю «Источник света»; если не помещается, сдвигаем влево
+  pop.style.left = Math.max(0, Math.min(fld.offsetLeft, ph.clientWidth - pop.offsetWidth)) + "px";
   pop.addEventListener("click", (e) => e.stopPropagation());
   pop.querySelector(".x").addEventListener("click", () => { lum.pop = false; drawPop(); });
 
@@ -517,7 +519,7 @@ function setHead(title, article) {
   $("#part").textContent = article;
 }
 function setMsg(text, bad = false) {
-  const el = $("#artmsg");
+  const el = $("#msg");
   el.textContent = text;
   el.classList.toggle("bad", bad);
 }
@@ -560,6 +562,53 @@ async function show(q, h = {}) {
   drawSSP();
 }
 
+// ================= ПОИСК (панель справа) =================
+// строки: светильники «<серия> <артикул>», «СП», ленты «LED STRIP <артикул>»
+let searchItems = [];
+function buildSearch() {
+  const byName = (a, b) => a.ser.localeCompare(b.ser, "ru", { numeric: true, sensitivity: "base" }) || a.art.localeCompare(b.art, "ru", { numeric: true });
+  const lums = state.catalog.articles.map((a) => ({ ser: a.family || "", art: a.article, q: a.article })).sort(byName);
+  const strips = state.strips.map((s) => ({ ser: "LED STRIP", art: s.article, q: s.article })).sort(byName);
+  searchItems = [...lums, ...(state.linear ? [{ ser: "СП", art: "", q: "СП" }] : []), ...strips];
+  searchItems.forEach((it) => {
+    const words = it.ser.toLowerCase().split(/[\s/,()+-]+/).filter(Boolean);
+    it.keys = [it.art.toLowerCase(), it.ser.toLowerCase(), `${it.ser} ${it.art}`.toLowerCase().trim(), ...words];
+  });
+}
+// уточнение по началу: начало артикула, начало серии или начало любого слова серии
+const matches = (it, q) => !q || it.keys.some((k) => k && k.startsWith(q));
+
+function drawSearch() {
+  const q = $("#sq").value.trim().toLowerCase().replace(/\s+/g, " ");
+  const cur = (location.hash.match(/(?:^#|&)a=([^&]*)/) || [])[1];
+  const current = cur ? decodeURIComponent(cur.replace(/\+/g, " ")) : "";
+  const hits = searchItems.filter((it) => matches(it, q));
+  $("#dlist").innerHTML = hits.length
+    ? hits.map((it, i) => `<button type="button" data-i="${i}" class="${it.q === current ? "on" : ""}">${it.ser ? `<span class="ser">${esc(it.ser)}</span>` : ""}${it.art ? `<span class="art">${esc(it.art)}</span>` : ""}</button>`).join("")
+    : '<div class="none">Ничего не найдено</div>';
+  $("#dlist").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    const it = hits[+b.dataset.i];
+    openDrawer(false, false);
+    show(it.q);
+  }));
+}
+function openDrawer(on, refocus = true) {
+  const d = $("#drawer"), v = $("#veil");
+  d.classList.toggle("on", on);
+  d.setAttribute("aria-hidden", String(!on));
+  $("#sbtn").setAttribute("aria-expanded", String(on));
+  if (on) {
+    v.hidden = false;
+    requestAnimationFrame(() => v.classList.add("on"));
+    drawSearch();
+    setTimeout(() => { $("#sq").focus(); $("#sq").select(); }, 50);
+  } else {
+    v.classList.remove("on");
+    setTimeout(() => { if (!d.classList.contains("on")) v.hidden = true; }, 250);
+    if (refocus) $("#sbtn").focus({ preventScroll: true });
+  }
+}
+
 async function main() {
   try {
     state.catalog = await getJSON("catalog.json");
@@ -572,14 +621,21 @@ async function main() {
 
   if (EMBED) return show(params.get("a") || "", Object.fromEntries(params));
 
-  const input = $("#art");
-  $("#artbar").addEventListener("submit", (e) => { e.preventDefault(); show(input.value); });
-  input.addEventListener("change", () => show(input.value));
+  buildSearch();
+  $("#sbtn").addEventListener("click", () => openDrawer(true));
+  $("#dx").addEventListener("click", () => openDrawer(false));
+  $("#veil").addEventListener("click", () => openDrawer(false));
+  $("#sq").addEventListener("input", drawSearch);
+  $("#sq").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); const b = $("#dlist button"); if (b) b.click(); }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#drawer").classList.contains("on")) openDrawer(false); });
 
   const route = () => {
     const h = readHash();
-    if (h.tab === "report") { input.value = ""; drawReport(); return; }
-    if (h.a) { input.value = h.a; show(h.a, h); }
+    if (h.tab === "report") { drawReport(); return; }
+    if (h.a) show(h.a, h);
+    else setMsg("Нажмите на лупу справа, чтобы найти светильник, ленту или СП.");
   };
   window.addEventListener("hashchange", () => { if (location.hash === "#report") route(); });
   route();
