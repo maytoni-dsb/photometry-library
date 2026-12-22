@@ -147,7 +147,8 @@ export function writeIES(m, opt = {}) {
   const mult = base / 1000;
   const lamps = m.absolute ? "1 -1" : `${m.nLamps} ${fmt(m.lampFlux / m.nLamps, 2)}`;
   const d = pickLuminous(m);
-  const w = m.round ? -d.L : d.W, l = m.round ? -d.L : d.L;
+  // iesSwap: как в шаблонах генераторов MAYTONI — длина отрезка в поле «ширина», ширина — в поле «длина» (так читает DIALux)
+  const w = m.round ? -d.L : m.iesSwap ? d.L : d.W, l = m.round ? -d.L : m.iesSwap ? d.W : d.L;
   const h = m.iesHeight ?? d.H;
   out.push(`${lamps} ${fmt(mult, 5)} ${m.G.length} ${st.C.length} 1 2 ${fmt(w, 3)} ${fmt(l, 3)} ${fmt(h, 3)}`);
   out.push(`1.0 1.0 ${fmt(m.power, 2)}`);
@@ -373,6 +374,7 @@ export const STRIP_DR = [0.2827, 0.3831, 0.4598, 0.5384, 0.5954, 0.674, 0.7271, 
 
 // Модель прямого светящегося отрезка (лента, линейный светильник)
 export function segmentModel({ family, catalog, length, width, height = 0.002, flux, power, cct, cri }) {
+  // height: лента — 0,002 м (шаблон генератора ленты), СП — высота профиля (шаблон Custom_Luminaires_Generator)
   const G = STRIP_CURVE.map((_, i) => i);
   // кривая в кд/клм: абсолютная сила = кд/клм × поток / 1000
   const I = [STRIP_CURVE.map((v) => (v * flux) / 1000)];
@@ -386,7 +388,8 @@ export function segmentModel({ family, catalog, length, width, height = 0.002, f
     lum: { L: length, W: width, H: 0 },
     absolute: true, nLamps: 1, lampFlux: flux, lumFlux: flux,
     dr: STRIP_DR,
-    iesHeight: 0.002,
+    iesHeight: height,
+    iesSwap: true,
   };
 }
 
