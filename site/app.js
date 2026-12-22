@@ -363,24 +363,33 @@ function drawStrip() {
 }
 
 // ================= ЛИНЕЙНЫЕ ССП =================
-const ssp = { shape: "line", sides: [1500, 1000, 1000], section: "50x50", color: "Серебро", ip: "IP20", cct: 3000, power: "" };
+const ssp = { shape: "line", sides: [1500, 1000, 1000], section: "50x50", mount: "Накладной", color: "Серебро", paint: "", ral: 9016, ip: "IP20", cct: 3000, control: "ND", power: "" };
 
-function sspOptions(cfg, sel) {
+// сегменты и общая длина — как AuxVars в Custom_Luminaires_Generator
+function sspGeometry(sym, s) {
+  const [a, b, c] = s;
+  const segs = { L: [a], S: [a], C: [a, b], R: [a, b], U: [a, b, c] }[sym];
+  const total = { L: a, S: 4 * a, C: a + b, R: 2 * (a + b), U: a + b + c }[sym];
+  const dims = { L: `${a}`, S: `${a}`, C: `${a}x${b}`, R: `${a}x${b}`, U: `${a}x${b}x${c}` }[sym];
+  return { segs, total, dims };
+}
+
+// варианты мощности — на весь светильник, как в генераторе: «30 Вт — 1 ряд(а)»
+function sspOptions(cfg, sel, total) {
   const sec = cfg.sections.find((s) => s.id === sel.section);
   const maxRows = sec ? (sel.ip === "IP20" ? sec.maxRows.IP20 : sec.maxRows.other) : 1;
-  const opts = [];
-  for (let rows = 1; rows <= maxRows; rows++) {
+  const all = [];
+  for (let rows = 1; rows <= 2; rows++) {
     for (const w of cfg.wattOptions) {
-      const st = cfg.strips.find((s) => s.ip === sel.ip && +s.cct === +sel.cct && +s.wpm === w);
-      if (!st) continue;
-      const total = w * rows;
-      if (opts.some((o) => o.total === total)) continue;
-      opts.push({ id: `${w}x${rows}`, w, rows, total, strip: st });
+      const strip = cfg.strips.find((s) => s.ip === sel.ip && +s.cct === +sel.cct && +s.wpm === w);
+      if (!strip || rows > maxRows) continue;
+      all.push({ id: `${w}x${rows}`, w, rows, watt: w * (total / 1000) * rows, strip });
     }
   }
-  return opts.sort((a, b) => a.total - b.total);
+  // та же мощность меньшим числом рядов — вариант с бо́льшим числом рядов не показываем
+  return all.filter((o) => !all.some((x) => x.rows < o.rows && Math.abs(x.watt - o.watt) < 1e-9));
 }
-const sspSides = (shape, s) => ({ line: [s[0]], square: [s[0], s[0], s[0], s[0]], corner: [s[0], s[1]], rect: [s[0], s[1], s[0], s[1]], u: [s[0], s[1], s[2]] }[shape]);
+const cctCode = (cct) => `${+cct / 1000}K`;
 
 function shapeSVG(shape, sides) {
   const W = 240, H = 130, pad = 22;
@@ -417,19 +426,25 @@ function drawSSP() {
   if (!cfg) { host.innerHTML = `<p class="empty">Нет данных linear.json.</p>`; return; }
   const shape = cfg.shapes.find((s) => s.id === ssp.shape);
   const sec = cfg.sections.find((s) => s.id === ssp.section);
+  const mounts = cfg.mounting[ssp.section] || ["Накладной"];
+  if (!mounts.includes(ssp.mount)) ssp.mount = mounts[0];
+  if (ssp.paint) ssp.color = "Серебро"; // под покраску RAL — только серебристый профиль
+  if (!cfg.ral.includes(+ssp.ral)) ssp.ral = cfg.ral[0];
   const ccts = [...new Set(cfg.strips.filter((s) => s.ip === ssp.ip).map((s) => +s.cct))].sort();
   if (!ccts.includes(+ssp.cct)) ssp.cct = ccts[0];
-  const opts = sspOptions(cfg, ssp);
+  const sides = [0, 1, 2].map((i) => (i < shape.sides ? +ssp.sides[i] || 0 : 0));
+  const geo = sspGeometry(shape.sym, sides);
+  const opts = sspOptions(cfg, ssp, geo.total);
   const opt = opts.find((o) => o.id === ssp.power) || opts[0];
   if (opt) ssp.power = opt.id;
   setHash({ a: "СП", ...ssp, sides: ssp.sides.join(",") });
   setMsg("");
   setHead("СП", "");
 
-  const sides = sspSides(ssp.shape, ssp.sides);
+  // проверки — как на листе «Калькулятор» генератора
   const errs = [], sideHint = [];
   for (let i = 0; i < shape.sides; i++) {
-    const L = ssp.sides[i];
+    const L = sides[i];
     let h = "";
     if (!(L > 0)) h = "Заполните сторону";
     else if (!cfg.lengthSteps.some((st) => Math.abs(L / st - Math.round(L / st)) < 1e-9)) h = "Не кратно 50 или 62,5 мм";
@@ -437,34 +452,35 @@ function drawSSP() {
     if (h) errs.push(`Сторона ${i + 1}: ${h}`);
     sideHint.push(h);
   }
-  const perim = sides.reduce((a, b) => a + b, 0);
-  if (opt) {
-    const step = opt.strip.cut === 62.5 ? 250 : opt.strip.cut === 100 ? 100 : 50;
-    if (Math.abs(perim / step - Math.round(perim / step)) > 1e-9) errs.push(`Для ленты ${opt.strip.article} общая длина должна быть кратна ${step} мм`);
-  } else errs.push("Нет ленты под выбранные IP и цветовую температуру");
+  if (!opt) errs.push("Нет ленты под выбранные IP и цветовую температуру");
 
-  const coef = sec.coef[ssp.color];
-  const colorCode = ssp.color === "Серебро" ? "SL" : "BK";
-  const groups = new Map();
-  sides.forEach((L, i) => { if (!groups.has(L)) groups.set(L, []); groups.get(L).push(i + 1); });
+  // поток и мощность светильника — как в генераторе; доли сегментов — AuxVars
   const items = [];
+  let flux = 0, watt = 0, name = "";
   if (opt && !errs.length) {
-    for (const [L, nums] of groups) {
-      const flux = Math.round(opt.strip.lmpm * (L / 1000) * opt.rows * coef);
-      const power = Math.round(opt.strip.wpm * (L / 1000) * opt.rows * 10) / 10;
-      const name = `SSP-${ssp.section}-${colorCode}-${ssp.ip}-${ssp.cct}K-${opt.w}Wx${opt.rows}-${L}mm`;
+    const coef = sec.coef[ssp.color];
+    flux = Math.round(opt.strip.lmpm * (geo.total / 1000) * opt.rows * coef);
+    watt = Math.round((geo.total / 1000) * opt.rows * opt.strip.wpm * 10) / 10;
+    const colorCode = ssp.paint ? `RAL${ssp.ral}` : cfg.colorCodes[ssp.color];
+    name = [shape.sym, geo.dims, ssp.section, cfg.mountCodes[ssp.mount], colorCode, ssp.ip, cctCode(ssp.cct), `${Math.round(watt)}W`, ssp.control].join(" ");
+    const many = shape.sym === "C" || shape.sym === "R" || shape.sym === "U";
+    geo.segs.forEach((L, i) => {
+      const segName = many ? `${name} SEG${i + 1}` : name;
+      const segFlux = Math.round((flux * L) / geo.total);
+      const segWatt = Math.round(((watt * L) / geo.total) * 10) / 10;
       const model = P.segmentModel({
-        family: `ССП ${ssp.section} ${ssp.color} ${ssp.ip}`,
-        catalog: `ССП ${ssp.section} ${colorCode} ${ssp.ip} ${ssp.cct}K ${opt.w}W x${opt.rows} (${(L / 1000).toFixed(3)} m)`,
-        length: L / 1000, width: sec.width / 1000, height: sec.height / 1000, flux, power, cct: ssp.cct, cri: 90,
+        family: segName, catalog: "Custom",
+        length: L / 1000, width: sec.width / 1000, height: sec.height / 1000,
+        flux: segFlux, power: segWatt, cct: ssp.cct, cri: cfg.cri,
       });
-      items.push({ name, model, ityp: 2, L, nums, flux, power, label: `Стороны ${nums.join(", ")}: ${num(L)} мм` });
-    }
+      items.push({ name: segName, model, ityp: 2, L, flux: segFlux, power: segWatt, seg: many ? `SEG${i + 1}` : "—", label: segName });
+    });
   }
-  const totalFlux = items.reduce((a, it) => a + it.flux * it.nums.length, 0);
-  const totalPower = items.reduce((a, it) => a + it.power * it.nums.length, 0);
+
   const sel = (id, label, values, cur, show = (v) => v) => `<div class="grp"><p class="cap">${label}</p><select class="inp" id="${id}">${values.map((v) =>
     `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(show(v))}</option>`).join("")}</select></div>`;
+  const chips = (key, label, values, cur, show = (v) => v) => `<div class="grp"><p class="cap">${label}</p><div class="chips">${values.map((v) =>
+    `<button class="chip ${String(v) === String(cur) ? "on" : ""}" data-key="${key}" data-v="${esc(v)}">${esc(show(v))}</button>`).join("")}</div></div>`;
 
   host.innerHTML = `
     <div class="ph">
@@ -472,28 +488,34 @@ function drawSSP() {
       <div><h3>Конфигурация</h3>
         <div class="grp"><p class="cap">Форма</p><div class="chips">${cfg.shapes.map((s) => `<button class="chip ${s.id === ssp.shape ? "on" : ""}" data-shape="${s.id}">${esc(s.name)}</button>`).join("")}</div></div>
         <div class="grp"><div class="row2">${[0, 1, 2].filter((i) => i < shape.sides).map((i) => `<div><p class="cap">Сторона ${i + 1}, мм</p><input class="inp" data-side="${i}" type="number" step="50" min="50" value="${ssp.sides[i]}"><div class="hint ${sideHint[i] ? "bad" : ""}">${sideHint[i] || "до " + num(shape.max)}</div></div>`).join("")}</div></div>
-        <div class="row2">${sel("ssp-sec", "Сечение профиля", cfg.sections.map((s) => s.id), ssp.section)}${sel("ssp-color", "Цвет профиля", cfg.colors, ssp.color)}</div>
+        <div class="row2">${sel("ssp-sec", "Сечение профиля", cfg.sections.map((s) => s.id), ssp.section)}${sel("ssp-mount", "Вид монтажа", mounts, ssp.mount)}</div>
+        ${chips("color", "Цвет светильника", cfg.colors, ssp.color)}
+        ${chips("paint", "Покраска по RAL", ["", "RAL"], ssp.paint, (v) => (v ? "Под покраску RAL" : "Без покраски"))}
+        ${ssp.paint ? sel("ssp-ral", "Цвет RAL", cfg.ral, ssp.ral, (v) => "RAL " + v) + '<div class="hint" style="margin:-12px 0 14px">Под покраску — профиль серебристый</div>' : ""}
         <div class="row2">${sel("ssp-ip", "Степень защиты", cfg.ips, ssp.ip)}${sel("ssp-cct", "Цветовая температура", ccts, ssp.cct, (v) => v + " K")}</div>
-        ${opts.length ? sel("ssp-pw", "Мощность", opts.map((o) => o.id), ssp.power, (id) => { const o = opts.find((x) => x.id === id); return `${o.total} Вт/м: ${o.rows === 1 ? "1 ряд" : o.rows + " ряда"} × ${o.w} Вт/м`; }) : ""}
+        ${opts.length ? sel("ssp-pw", "Мощность светильника / кол-во рядов ленты", opts.map((o) => o.id), ssp.power, (id) => { const o = opts.find((x) => x.id === id); return `${Math.round(o.watt)} Вт — ${o.rows} ряд(а)`; }) : ""}
+        ${chips("control", "Протокол управления", cfg.controls.map((c) => c.code), ssp.control, (v) => cfg.controls.find((c) => c.code === v).name)}
         ${errs.map((e) => `<div class="bad" style="font-size:12px">${esc(e)}</div>`).join("")}
         <div id="ssp-out"></div>
       </div>
       <div class="col3"><h3>Фотометрические характеристики</h3>${items.length ? kv([
-        ["Световой поток", `${num(totalFlux)} лм`],
-        ["Мощность", `${num(totalPower, 1)} Вт`],
+        ["Световой поток", `${num(flux)} лм`],
+        ["Мощность", `${num(watt, 1)} Вт`],
         ["Цветовая температура", cctLabel(ssp.cct)],
-        ["Общая длина", `${num(perim)} мм`],
-        ["Лента", opt.strip.article],
-      ]) + `<table class="segs"><tr><th>Стороны</th><th class="r">Длина</th><th class="r">Поток</th><th class="r">Мощность</th></tr>${items.map((it) => `<tr><td>${it.nums.join(", ")}</td><td class="r">${num(it.L)} мм</td><td class="r">${num(it.flux)} лм</td><td class="r">${num(it.power, 1)} Вт</td></tr>`).join("")}</table>` : ""}</div>
+        ["Индекс цветопередачи", `Ra ${cfg.cri}`],
+        ["Общая длина", `${num(geo.total)} мм`],
+      ]) + `<table class="segs"><tr><th>Сегмент</th><th class="r">Длина</th><th class="r">Поток</th><th class="r">Мощность</th></tr>${items.map((it) => `<tr><td>${it.seg}</td><td class="r">${num(it.L)} мм</td><td class="r">${num(it.flux)} лм</td><td class="r">${num(it.power, 1)} Вт</td></tr>`).join("")}</table>
+        <p class="hint" style="margin-top:10px">${esc(name)}</p>` : ""}</div>
     </div>`;
 
   host.querySelectorAll("[data-shape]").forEach((b) => b.addEventListener("click", () => { ssp.shape = b.dataset.shape; drawSSP(); }));
+  host.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => { ssp[b.dataset.key] = b.dataset.v; drawSSP(); }));
   host.querySelectorAll("input[data-side]").forEach((inp) => inp.addEventListener("change", () => { ssp.sides[+inp.dataset.side] = +inp.value || 0; drawSSP(); }));
   const bind = (id, key) => { const el = $("#" + id); if (el) el.addEventListener("change", () => { ssp[key] = el.value; drawSSP(); }); };
-  bind("ssp-sec", "section"); bind("ssp-color", "color"); bind("ssp-ip", "ip"); bind("ssp-cct", "cct"); bind("ssp-pw", "power");
+  bind("ssp-sec", "section"); bind("ssp-mount", "mount"); bind("ssp-ral", "ral"); bind("ssp-ip", "ip"); bind("ssp-cct", "cct"); bind("ssp-pw", "power");
   if (items.length) {
-    drawChart($("#ssp-chart"), P.writeLDT(items[0].model, { ityp: 2 }), items[0].name + ".ldt");
-    filesBlock($("#ssp-out"), items, `SSP-${ssp.section}-${colorCode}-${ssp.shape}-${sides.join("x")}`);
+    drawChart($("#ssp-chart"), P.writeLDT(items[0].model, { ityp: 2, fileName: items[0].name + ".ldt" }), items[0].name + ".ldt");
+    filesBlock($("#ssp-out"), items, name);
   }
 }
 
@@ -557,7 +579,7 @@ async function show(q, h = {}) {
     if (h.k) strip.trans = +h.k;
     return drawStrip();
   }
-  Object.assign(ssp, { shape: h.shape || ssp.shape, section: h.section || ssp.section, color: h.color || ssp.color, ip: h.ip || ssp.ip, cct: +h.cct || ssp.cct, power: h.power || ssp.power });
+  for (const k of ["shape", "section", "mount", "color", "paint", "ral", "ip", "cct", "control", "power"]) if (h[k] != null) ssp[k] = h[k];
   if (h.sides) ssp.sides = h.sides.split(",").map(Number);
   drawSSP();
 }

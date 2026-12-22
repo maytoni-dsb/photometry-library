@@ -292,6 +292,9 @@ def secrecy_check():
         if "калькулятор" in name or "себестоим" in name:
             bad.append(f"{rel}: подозрительное имя файла")
             continue
+        if p.suffix.lower() in (".otf", ".ttf", ".woff", ".woff2", ".eot"):
+            bad.append(f"{rel}: файлы шрифтов не публикуем — лицензия на шрифт не разрешает раздавать файлы")
+            continue
         if p.suffix.lower() in SHEET_EXT and p not in allowed:
             bad.append(f"{rel}: таблицы в репозитории запрещены (кроме data/strips.xlsx и data/lamps.xlsx)")
             continue
